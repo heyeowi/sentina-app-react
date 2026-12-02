@@ -1,0 +1,10 @@
+{
+  "expo": {
+    "name": "Lab Equipment Borrowing",
+    "slug": "lab-equipment-borrowing",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "web": { "bundler": "metro" }
+  }
+}
