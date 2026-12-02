@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
-import { View, Text } from 'react-native';
+import { useState } from 'react';
+import { Text, View } from 'react-native';
+import { C, Chips, Field, Header, Page, roleTheme } from '../components/ui';
 import { useApp } from '../context/AppContext';
-import { Page, Header, Chips, Field, C } from '../components/ui';
 import { formatShortDate, isDelinquent } from '../lib/rules';
 
 const colorFor = (t) => ({
@@ -11,6 +11,7 @@ const colorFor = (t) => ({
 
 export default function AuditLogsScreen({ nav }) {
   const { user, data } = useApp();
+  const T = roleTheme(user.role);
   const [filter, setFilter] = useState('All');
   const [q, setQ] = useState('');
 
@@ -27,23 +28,23 @@ export default function AuditLogsScreen({ nav }) {
 
   return (
     <View style={{ flex: 1 }}>
-      <Header title={`${user.labName} • Audit & Delinquency`} onBack={nav.pop} color={C.teal} textColor="#fff" />
-      <Page bg={C.tealBg}>
+      <Header title={`${user.labName} • Audit & Delinquency`} onBack={nav.pop} grad={T.grad} textColor="#fff" />
+      <Page bg={T.bg}>
         {delinquent.length > 0 && (
-          <View style={{ backgroundColor: '#FEE2E2', borderWidth: 1, borderColor: '#EF5350', borderRadius: 12, padding: 12, marginBottom: 12 }}>
+          <View style={{ backgroundColor: '#FEE2E2', borderWidth: 1, borderColor: '#EF5350', borderRadius: 14, padding: 12, marginBottom: 12 }}>
             <Text style={{ color: '#B71C1C', fontWeight: '700', fontSize: 12.5 }}>
               Delinquent / Past-Due Items in {user.labName}:{' '}
               {delinquent.map((r) => `${r.borrowerName} (${r.quantity}x ${r.equipmentName}, Due ${formatShortDate(r.dueDate)})`).join(' • ')}
             </Text>
           </View>
         )}
-        <Field placeholder="Search by borrower, item, or action…" value={q} onChangeText={setQ} />
-        <Chips options={['All', 'Delinquent', 'Waivers', 'Conditions']} value={filter} onChange={setFilter} color={C.teal} />
+        <Field placeholder="🔍  Search audit logs by borrower, item, or action..." value={q} onChangeText={setQ} />
+        <Chips options={['All', 'Delinquent', 'Waivers', 'Conditions']} value={filter} onChange={setFilter} color={T.main} />
         {logs.length === 0 && <Text style={{ textAlign: 'center', color: C.grey, marginTop: 24 }}>No matching audit logs found.</Text>}
         {logs.map((l) => {
           const col = colorFor(l.actionType);
           return (
-            <View key={l.id} style={{ backgroundColor: '#fff', borderRadius: 12, borderWidth: 1, borderColor: col + '40', padding: 12, marginBottom: 8, flexDirection: 'row' }}>
+            <View key={l.id} style={{ backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: col + '40', padding: 12, marginBottom: 8, flexDirection: 'row' }}>
               <View style={{ backgroundColor: col + '1F', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4, alignSelf: 'flex-start' }}>
                 <Text style={{ fontSize: 10.5, fontWeight: '800', color: col }}>{l.actionType}</Text>
               </View>

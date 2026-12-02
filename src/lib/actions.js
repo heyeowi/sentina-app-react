@@ -223,3 +223,20 @@ export async function markNotificationsRead(ids) {
   const { error } = await supabase.from(TABLES.notifications).update({ is_read: true }).in('id', ids);
   if (error) throw new Error(error.message);
 }
+
+// Lab Technician: change an item's condition label (Good / Ready, Needs Cleaning, Broken / Damaged).
+export async function setEquipmentCondition({ tech, eq, condition }) {
+  await updateRow(TABLES.equipment, eq.id, { conditionStatus: condition });
+  await audit(tech, eq.labId, 'CONDITION',
+    `${tech.fullName} set ${eq.name} (${eq.modelCode}) condition to "${condition}".`);
+}
+
+// Lab Technician: switch an item on/off for borrowing (availability_override).
+export async function setEquipmentAvailability({ tech, eq, available }) {
+  await updateRow(TABLES.equipment, eq.id, {
+    availabilityOverride: available,
+    status: available ? 'Available' : 'Unavailable',
+  });
+  await audit(tech, eq.labId, 'CONDITION',
+    `${tech.fullName} marked ${eq.name} (${eq.modelCode}) as ${available ? 'Available' : 'Unavailable'}.`);
+}

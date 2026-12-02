@@ -2,33 +2,42 @@ import { useState } from 'react';
 import { Switch, Text, TouchableOpacity, View } from 'react-native';
 import BorrowDialog from '../components/BorrowDialog';
 import ReturnDialog from '../components/ReturnDialog';
-import { Btn, C, Card, Chips, Field, Label, Page, Sheet, Tag, roleTheme, statusColor } from '../components/ui';
+import {
+  Btn,
+  C,
+  Chips,
+  EquipImage,
+  Field, Label,
+  Page,
+  Panel,
+  Select,
+  Sheet,
+  Stat,
+  TOP_INSET,
+  Tag,
+  gradStyle,
+  roleTheme,
+  statusColor,
+  useWide
+} from '../components/ui';
 import WaiverDialog from '../components/WaiverDialog';
 import { useApp } from '../context/AppContext';
-import { flagReturn, permitBorrow, settlePayment, verifyReturn } from '../lib/actions';
+import { flagReturn, markNotificationsRead, permitBorrow, setEquipmentAvailability, setEquipmentCondition, settlePayment, verifyReturn } from '../lib/actions';
 import {
   CONDITIONS, MAX_OVERALL, MAX_PER_ITEM,
   activeUnits,
-  conditionDisplay, formatShortDate, initials,
-  isBrokenText, isDelinquent, labHours, notifIsForUser, recordMatchesFaculty,
-  remainingOverall, remainingToReturn,
+  conditionDisplay, formatShortDate, initials, isAvailable, isBrokenText, isDelinquent,
+  labHours, maxBorrowDays, notifIsForUser, recordMatchesFaculty, remainingOverall, remainingToReturn,
 } from '../lib/rules';
 
-function Metric({ label, value, color = C.pink, sub }) {
-  return (
-    <View style={{ flex: 1, minWidth: 130, backgroundColor: '#fff', borderRadius: 14, borderWidth: 1, borderColor: C.line, padding: 14, margin: 4 }}>
-      <Text style={{ fontSize: 22, fontWeight: '800', color }}>{value}</Text>
-      <Text style={{ fontSize: 12, fontWeight: '700', color: '#111827', marginTop: 2 }}>{label}</Text>
-      {sub ? <Text style={{ fontSize: 11, color: C.grey, marginTop: 2 }}>{sub}</Text> : null}
-    </View>
-  );
-}
+const Empty = ({ text }) => <Text style={{ color: C.grey, fontSize: 13 }}>{text}</Text>;
+const sum = (arr, f) => arr.reduce((t, x) => t + (Number(f(x)) || 0), 0);
 
-function LoanCard({ r, children, showBorrower }) {
+function LoanCard({ r, children, showBorrower, T }) {
   return (
-    <Card>
-      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-        <Text style={{ flex: 1, fontWeight: '800', fontSize: 14 }}>{r.quantity}x {r.equipmentName} ({r.modelCode})</Text>
+    <View style={{ borderWidth: 1, borderColor: T.soft, backgroundColor: '#fff', borderRadius: 14, padding: 12, marginBottom: 10 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
+        <Text style={{ flex: 1, fontWeight: '800', fontSize: 14, marginRight: 8 }}>{r.quantity}x {r.equipmentName} ({r.modelCode})</Text>
         <Tag text={r.status} color={statusColor(r.status)} />
       </View>
       {showBorrower && <Text style={{ fontSize: 12.5, marginTop: 4 }}>Borrower: {r.borrowerName} ({r.borrowerId})</Text>}
@@ -39,66 +48,125 @@ function LoanCard({ r, children, showBorrower }) {
       <Text style={{ fontSize: 12, color: C.grey, marginTop: 2 }}>Condition: {conditionDisplay(r)}</Text>
       {r.waiverStatus !== 'Not Required' && <Text style={{ fontSize: 12, color: C.grey, marginTop: 2 }}>Waiver: {r.waiverStatus}</Text>}
       {r.techNote ? <Text style={{ fontSize: 12, color: C.orange, marginTop: 2 }}>Lab Tech note: {r.techNote}</Text> : null}
-      {children ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>{children}</View> : null}
-    </Card>
+      {children ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 10 }}>{children}</View> : null}
+    </View>
   );
 }
 
-const Section = ({ title, count, children }) => (
-  <View style={{ marginTop: 8 }}>
-    <Text style={{ fontSize: 15, fontWeight: '800', color: '#111827', marginBottom: 8 }}>{title}{count != null ? ` (${count})` : ''}</Text>
-    {children}
-  </View>
-);
-const Empty = ({ text }) => <Text style={{ color: C.grey, marginBottom: 12, fontSize: 13 }}>{text}</Text>;
+function Bar({ pct, color }) {
+  return (
+    <View style={{ height: 8, borderRadius: 4, backgroundColor: color + '33', overflow: 'hidden', marginTop: 8 }}>
+      <View style={{ width: `${Math.max(0, Math.min(100, pct))}%`, height: 8, backgroundColor: color }} />
+    </View>
+  );
+}
+
+function TopBtn({ title, onPress, color, outline, compact }) {
+  return (
+    <TouchableOpacity onPress={onPress} activeOpacity={0.8}
+      style={{
+        paddingVertical: compact ? 7 : 9,
+        paddingHorizontal: compact ? 10 : 14,
+        borderRadius: 12,
+        marginRight: 6,
+        marginBottom: compact ? 4 : 0,
+        backgroundColor: outline ? '#fff' : color,
+        borderWidth: outline ? 1 : 0,
+        borderColor: color,
+      }}>
+      <Text style={{ color: outline ? color : '#fff', fontWeight: '700', fontSize: compact ? 12 : 13 }}>{title}</Text>
+    </TouchableOpacity>
+  );
+}
+
+function Tabs({ options, value, onChange, color }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', borderBottomWidth: 1, borderBottomColor: '#E5E7EB', marginBottom: 12 }}>
+      {options.map((o) => (
+        <TouchableOpacity key={o} onPress={() => onChange(o)}
+          style={{ paddingVertical: 8, paddingHorizontal: 12, borderBottomWidth: 2, borderBottomColor: o === value ? color : 'transparent' }}>
+          <Text style={{ color: o === value ? color : C.grey, fontWeight: '700', fontSize: 13 }}>{o}</Text>
+        </TouchableOpacity>
+      ))}
+    </View>
+  );
+}
+
+function SettingRow({ label, value, onChange, color }) {
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
+      <Text style={{ flex: 1, fontSize: 13.5, marginRight: 8 }}>{label}</Text>
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: color, false: '#D1D5DB' }} thumbColor="#fff" />
+    </View>
+  );
+}
 
 export default function DashboardScreen({ nav }) {
   const { user, data, run, signOut, refresh } = useApp();
+  const wide = useWide(900);
   const [borrowOpen, setBorrowOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [membersOpen, setMembersOpen] = useState(false);
   const [memberTab, setMemberTab] = useState('Students');
-  const [reqTab, setReqTab] = useState('Requests');
+  const [reqTab, setReqTab] = useState('req');
+  const [bubble, setBubble] = useState(false);
+  const [matrix, setMatrix] = useState('All');
+  const [stockOpen, setStockOpen] = useState(false);
+  const [matrixOpen, setMatrixOpen] = useState(false);
+  const [alerts, setAlerts] = useState(true);
+  const [compact, setCompact] = useState(true);
+  const [condNotifs, setCondNotifs] = useState(true);
   const [waiver, setWaiver] = useState(null);
   const [inspect, setInspect] = useState(null);
   const [inspCond, setInspCond] = useState('Good / Intact');
   const [inspNote, setInspNote] = useState('');
 
-  // Local UI preference toggles for the Settings modal
-  const [alertsOn, setAlertsOn] = useState(true);
-  const [compactCards, setCompactCards] = useState(false);
-  const [condNotifs, setCondNotifs] = useState(true);
+  const showStock = wide || stockOpen;
+  const showMatrix = wide || matrixOpen;
 
   const isTech = user.role === 'Lab Technician';
   const isFaculty = user.role === 'Faculty';
-  const theme = roleTheme(user.role, user.labName);
+  const T = roleTheme(user.role);
   const unread = data.notifications.filter((n) => notifIsForUser(n, user) && !n.isRead).length;
 
-  const mine = data.borrows.filter((r) => r.borrowerId.toLowerCase() === user.userId.toLowerCase());
-  const myActive = mine.filter((r) => remainingToReturn(r) > 0 && r.status !== 'Waiver Declined' && r.status !== 'Returned');
-  const myDue = mine.filter((r) => remainingToReturn(r) > 0 && !['Returned', 'Waiver Declined'].includes(r.status));
-  const myHistory = mine.filter((r) => r.status === 'Returned' || remainingToReturn(r) === 0);
-  const myOverdue = mine.filter(isDelinquent).length;
+  // ---- numbers ----
+  const eqs = data.equipment;
+  const totalUnits = sum(eqs, (e) => e.totalStock);
+  const availUnits = sum(eqs, (e) => e.availableStock);
+  const brokenUnits = sum(eqs, (e) => e.brokenStock);
+  const readyTypes = eqs.filter(isAvailable).length;
 
-  const pendingWaivers = isFaculty ? data.borrows.filter((r) => r.waiverStatus === 'Pending Prof Waiver' && recordMatchesFaculty(r, user)) : [];
-  const paymentWaivers = isFaculty ? data.borrows.filter((r) => r.paymentWaiverStatus && r.paymentWaiverStatus !== 'None' && recordMatchesFaculty(r, user)) : [];
+  const mine = data.borrows.filter((r) => r.borrowerId.toLowerCase() === user.userId.toLowerCase());
+  const isActive = (r) => r.labPermitted && remainingToReturn(r) > 0 && !['On Hold', 'Returned', 'Waiver Declined'].includes(r.status);
+  const myActive = mine.filter(isActive);
+  const myOverdue = mine.filter(isDelinquent).length;
+  const out = activeUnits(data.borrows, user.userId);
+  const left = remainingOverall(data.borrows, user.userId);
+  const myWaitlist = (data.waitlist || []).filter((w) => w.userId === user.id && !w.notified).length;
+
+  const facRecords = isFaculty ? data.borrows.filter((r) => recordMatchesFaculty(r, user)) : [];
+  const pendingWaivers = facRecords.filter((r) => r.waiverStatus === 'Pending Prof Waiver');
+  const facPayment = facRecords.filter((r) => r.status === 'Requires payment');
+  const approvedCount = facRecords.filter((r) => r.waiverStatus === 'Approved').length;
+  const ratePct = facRecords.length ? Math.round((approvedCount / facRecords.length) * 100) : 100;
+  const myNotifs = data.notifications.filter((n) => notifIsForUser(n, user)).slice(0, 4);
 
   const awaitingPermit = data.borrows.filter((r) =>
     !r.labPermitted && ['Not Required', 'Approved'].includes(r.waiverStatus) &&
     !['Returned', 'Waiver Declined', 'On Hold', 'Requires payment'].includes(r.status));
   const onHold = data.borrows.filter((r) => r.status === 'On Hold');
   const needsPayment = data.borrows.filter((r) => r.status === 'Requires payment');
-  const activeLoans = data.borrows.filter((r) => r.labPermitted && remainingToReturn(r) > 0 && !['On Hold', 'Returned'].includes(r.status));
+  const activeLoans = data.borrows.filter((r) => isActive(r));
   const delinquent = data.borrows.filter(isDelinquent);
-
-  const totalEqTypes = data.equipment.length;
-  const totalUnits = data.equipment.reduce((s, e) => s + (e.totalStock || 0), 0);
-  const readyUnits = data.equipment.reduce((s, e) => s + (e.availableStock || 0), 0);
-  const brokenUnits = data.equipment.reduce((s, e) => s + (e.brokenStock || 0), 0);
-  const usedUnits = activeUnits(data.borrows, user.userId);
-  const leftUnits = remainingOverall(data.borrows, user.userId);
-  const quotaPct = Math.min(100, Math.round((usedUnits / MAX_OVERALL) * 100));
+  const profWaiversOpen = data.borrows.filter((r) => r.waiverStatus === 'Pending Prof Waiver').length;
+  const confirmedPay = data.borrows.filter((r) => r.paymentWaiverStatus === 'Student Payment Confirmed').length;
+  const matrixRows = data.borrows.filter((r) =>
+    matrix === 'All' ? true
+      : matrix === 'Permit' ? awaitingPermit.includes(r)
+      : matrix === 'On Hold' ? r.status === 'On Hold'
+      : matrix === 'Payments' ? r.status === 'Requires payment' || r.paymentWaiverStatus === 'Student Payment Confirmed'
+      : isDelinquent(r));
 
   const openInspect = (r) => { setInspect(r); setInspCond('Good / Intact'); setInspNote(''); };
   const doInspect = async () => {
@@ -110,326 +178,487 @@ export default function DashboardScreen({ nav }) {
     if (ok) setInspect(null);
   };
 
-  const students = data.profiles.filter((p) => p.role === 'Student');
-  const teachers = data.profiles.filter((p) => p.role === 'Faculty');
+  const roleWord = isTech ? 'Lab Technician Control' : isFaculty ? 'Faculty Workspace' : 'Student Hub';
+  const row = { flexDirection: wide ? 'row' : 'column' };
 
-  return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Top navigation bar matching Flutter's header strip */}
-      <View style={{
-        flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-        backgroundColor: '#fff', paddingHorizontal: 16, paddingVertical: 10,
-        borderBottomWidth: 1, borderBottomColor: C.line,
-      }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <View style={{ width: 32, height: 32, borderRadius: 8, backgroundColor: theme.primary, alignItems: 'center', justifyContent: 'center', marginRight: 8 }}>
-            <Text style={{ color: '#fff', fontWeight: '800' }}>⚗</Text>
-          </View>
-          <View>
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <Text style={{ fontWeight: '900', fontSize: 14, color: '#111827', marginRight: 6 }}>SENTINA</Text>
-              <Tag text={user.role.toUpperCase()} color={theme.primary} bg={theme.badgeBg} />
-            </View>
-            <Text style={{ fontSize: 11, color: C.grey }}>{user.labName} • {isTech ? 'Lab Technician Control' : isFaculty ? 'Faculty Workspace' : 'Student Hub'}</Text>
-          </View>
+  const navButtons = (
+    <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', marginTop: wide ? 0 : 10 }}>
+      <TopBtn compact={!wide} title="▦ Equipment" color={T.main} onPress={() => nav.push('Catalog')} />
+      {isTech && <TopBtn compact={!wide} title={wide ? 'Member' : 'Members'} color={T.main} outline onPress={() => setMembersOpen(true)} />}
+      {isTech && <TopBtn compact={!wide} title={wide ? 'Audit & Delinquency' : 'Audit'} color={T.main} outline onPress={() => nav.push('Audit')} />}
+      {!isTech && <TopBtn compact={!wide} title="Return" color="#15803D" onPress={() => setReturnOpen(true)} />}
+    </View>
+  );
+
+  // ---- top bar ----
+  const topBar = (
+    <View
+      style={{
+        paddingHorizontal: wide ? 16 : 14,
+        paddingTop: wide ? 12 : TOP_INSET,
+        paddingBottom: 12,
+        backgroundColor: '#fff',
+        borderBottomWidth: 1,
+        borderBottomColor: T.soft,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View
+          style={[
+            { width: 38, height: 38, borderRadius: 12, alignItems: 'center', justifyContent: 'center', flexShrink: 0 },
+            gradStyle(T.grad),
+          ]}
+        >
+          <Text style={{ fontSize: 19 }}>⚗️</Text>
         </View>
-
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-          <Btn small title="Equipment" color={theme.primary} onPress={() => nav.push('Catalog')} style={{ marginRight: 6 }} />
-          {!isTech && (
-            <Btn small title="Return" color={C.teal} onPress={() => setReturnOpen(true)} style={{ marginRight: 6 }} />
-          )}
-          {isTech && (
-            <>
-              <Btn small kind="outline" color={theme.primary} title="Members" onPress={() => setMembersOpen(true)} style={{ marginRight: 6 }} />
-              <Btn small kind="outline" color={theme.primary} title="Audit & Delinquency" onPress={() => nav.push('Audit')} style={{ marginRight: 6 }} />
-            </>
-          )}
-          <TouchableOpacity onPress={() => nav.push('Notifications')} style={{ paddingHorizontal: 6 }}>
-            <Text style={{ fontSize: 18 }}>🔔{unread > 0 ? <Text style={{ fontSize: 11, color: C.red, fontWeight: '800' }}> {unread}</Text> : null}</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setSettingsOpen(true)} style={{ paddingHorizontal: 6 }}>
-            <Text style={{ fontSize: 18 }}>⚙</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setSettingsOpen(true)} style={{ width: 30, height: 30, borderRadius: 15, backgroundColor: theme.soft, alignItems: 'center', justifyContent: 'center', marginLeft: 4 }}>
-            <Text style={{ fontSize: 12, fontWeight: '800', color: theme.badgeText }}>{initials(user.fullName)}</Text>
-          </TouchableOpacity>
+        <View style={{ marginLeft: 10, flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: 17, fontWeight: '800', marginRight: 6 }} numberOfLines={1}>
+              SENTINA
+            </Text>
+            <Tag text={user.role.toUpperCase()} color={T.main} />
+          </View>
+          <Text style={{ fontSize: 11.5, color: C.grey }} numberOfLines={1}>
+            {user.labName} • {roleWord}
+          </Text>
         </View>
-      </View>
-
-      <Page bg={theme.bg}>
-        {/* Hero Banner */}
-        <View style={{ backgroundColor: theme.primary, borderRadius: 18, padding: 18, marginBottom: 14 }}>
-          <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.18)', borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, marginBottom: 8 }}>
-            <Text style={{ color: '#fff', fontSize: 10.5, fontWeight: '800', letterSpacing: 0.4 }}>
-              {isTech ? `LAB TECH OPERATIONS • ${user.labName.toUpperCase()} • ${labHours(user.labName)}`
-                : isFaculty ? `FACULTY PORTAL • ${user.labName} • AUTHORIZATION & CLASS HUB`
-                : `STUDENT PORTAL • ${user.labName} • ${labHours(user.labName)}`}
+        {wide && navButtons}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: wide ? 6 : 0, flexShrink: 0 }}>
+          <TouchableOpacity onPress={() => setBubble(!bubble)} style={{ padding: 4 }}>
+            <Text style={{ fontSize: 19 }}>
+              🔔{unread > 0 ? <Text style={{ fontSize: 12, color: C.red, fontWeight: '800' }}>{unread}</Text> : null}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity onPress={() => setSettingsOpen(true)} style={{ padding: 4, marginLeft: 6 }}>
+            <Text style={{ fontSize: 19 }}>⚙️</Text>
+          </TouchableOpacity>
+          <View
+            style={{
+              marginLeft: 8,
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: T.soft,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ color: T.main, fontWeight: '800', fontSize: 12 }}>
+              {initials(user.fullName).slice(0, 2)}
             </Text>
           </View>
-
-          <Text style={{ color: '#fff', fontSize: 21, fontWeight: '900' }}>
-            {isTech ? `${user.fullName} — Lab Operations Console`
-              : isFaculty ? `${user.fullName} — Faculty Desk`
-              : `Hi ${user.fullName}, Ready for Lab?`}
-          </Text>
-
-          <Text style={{ color: 'rgba(255,255,255,0.88)', fontSize: 12, marginTop: 5 }}>
-            {isTech
-              ? `Units: ${readyUnits}/${totalUnits} (${totalEqTypes}/${totalEqTypes} types) • Permit: ${awaitingPermit.length} • On Hold: ${onHold.length} • Overdue: ${delinquent.length}`
-              : isFaculty
-                ? `Dept: ${user.department || 'General'} • Quota: ${usedUnits}/${MAX_OVERALL} total (Max ${MAX_PER_ITEM}/item) • Payment Waivers: ${paymentWaivers.length}`
-                : `ID: ${user.userId} • Section: ${user.department || 'General'} • Quota: ${usedUnits}/${MAX_OVERALL} (${leftUnits} left) • Max ${MAX_PER_ITEM}/item • Up to ${isFaculty ? 14 : 5} days`}
-          </Text>
-
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 12 }}>
-            {!isTech && (
-              <Btn
-                small
-                title={isFaculty ? 'Borrow Waiver / Request' : '+ Borrow / Reserve'}
-                color="#fff"
-                textStyle={{ color: theme.dark }}
-                onPress={() => setBorrowOpen(true)}
-                style={{ marginRight: 8 }}
-              />
-            )}
-            {isTech && (
-              <>
-                <Btn small title="Browse Equipment" color="#fff" textStyle={{ color: theme.dark }} onPress={() => nav.push('Catalog')} style={{ marginRight: 8 }} />
-                <Btn small kind="outline" color="#fff" title="Members" onPress={() => setMembersOpen(true)} style={{ backgroundColor: 'rgba(255,255,255,0.12)' }} />
-              </>
-            )}
-          </View>
         </View>
+      </View>
+      {!wide && navButtons}
+    </View>
+  );
 
-        {/* STUDENT VIEW */}
-        {!isTech && !isFaculty && (
-          <>
-            {/* Borrowing Quota Progress Card */}
-            <Card style={{ padding: compactCards ? 12 : 16 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ fontWeight: '800', fontSize: 14 }}>My Borrowing Quota (Max {MAX_PER_ITEM}/Item • Max {MAX_OVERALL} Total)</Text>
-                <TouchableOpacity onPress={refresh}><Text style={{ fontSize: 12, color: theme.primary, fontWeight: '700' }}>↻ Refresh</Text></TouchableOpacity>
-              </View>
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', marginTop: 8 }}>
-                <Text style={{ fontSize: 22, fontWeight: '900', color: theme.primary }}>{usedUnits} / {MAX_OVERALL}</Text>
-                <Text style={{ fontSize: 12, color: C.grey, marginLeft: 10 }}>{leftUnits} units remaining across all equipment</Text>
-              </View>
-              <View style={{ height: 7, backgroundColor: '#FCE4EC', borderRadius: 6, marginTop: 8, overflow: 'hidden' }}>
-                <View style={{ width: `${quotaPct}%`, height: '100%', backgroundColor: theme.primary }} />
-              </View>
-              <Text style={{ fontSize: 11.5, color: C.grey, marginTop: 8 }}>
-                Lab equipment ready: {totalEqTypes}/{totalEqTypes} types ({readyUnits}/{totalUnits} units) • Broken qty: {brokenUnits}
-              </Text>
-            </Card>
+  // ---- hero + side card ----
+  const firstName = (user.fullName || '').split(' ')[0];
+  const heroTitle = isTech ? `${user.fullName} — Lab Operations Console` : isFaculty ? `Prof. ${user.fullName.replace(/^Prof\.?\s*/i, '')} — Faculty Desk` : `Hi ${firstName}, Ready for Lab?`;
+  const heroPill = isTech ? `LAB TECH OPERATIONS • ${user.labName} • ${labHours(user.labName)}`
+    : isFaculty ? `FACULTY PORTAL • ${user.labName} • Authorization & Class Hub`
+    : `STUDENT PORTAL • ${user.labName} • ${labHours(user.labName)}`;
+  const heroSub = isTech
+    ? `Units: ${availUnits}/${totalUnits} (${readyTypes}/${eqs.length} types) • Permit: ${awaitingPermit.length} • On Hold/Check: ${onHold.length} • Prof Waivers: ${profWaiversOpen} • Delinquent: ${delinquent.length}`
+    : isFaculty
+      ? `Dept: ${user.department || '-'} • Quota: ${out}/${MAX_OVERALL} total (Max ${MAX_PER_ITEM}/item) • Payment Waivers: ${facPayment.length}`
+      : `ID: ${user.userId} • Section: ${user.department || '-'} • Quota: ${out}/${MAX_OVERALL} (${left} left) • Max ${MAX_PER_ITEM}/item • Up to ${maxBorrowDays(user)} days`;
 
-            {/* Quick Summary Counters */}
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginBottom: 8 }}>
-              <Metric label="My Borrowed Units" value={`${usedUnits} / ${MAX_OVERALL}`} color={theme.primary} sub={`Max ${MAX_PER_ITEM} per item`} />
-              <Metric label="My Active & Reserved" value={`${myActive.length} / ${myActive.length}`} color="#111827" sub={`Overdue: ${myOverdue}`} />
-              <Metric label="Lab Ready Units" value={`${readyUnits} / ${totalUnits}`} color={C.green} sub={`Broken/Damaged qty: ${brokenUnits}`} />
-              <Metric label="Max Loan Window" value="5 days" color={theme.primary} sub="Urgent or Reserved" />
-            </View>
-
-            {/* Student Guide & Payment Waiver Steps */}
-            <Card>
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 8 }}>
-                <Text style={{ fontWeight: '800', fontSize: 14, marginRight: 8 }}>Student Guide & Payment Waiver Steps</Text>
-                <Tag text="Student Guide" color={theme.primary} bg={theme.badgeBg} />
-              </View>
-              <Text style={{ fontSize: 12.5, color: '#374151', marginBottom: 4 }}>• Pick Urgent for right-now borrowing or Reserved with a calendar date (Max {MAX_PER_ITEM}/item, {MAX_OVERALL} total).</Text>
-              <Text style={{ fontSize: 12.5, color: '#374151', marginBottom: 4 }}>• If an item shows "Requires payment", coordinate with your professor and Lab Technician to settle or waive.</Text>
-              <Text style={{ fontSize: 12.5, color: '#374151' }}>• Once acknowledged, your Lab Technician updates the status and closes or releases your record.</Text>
-            </Card>
-
-            {/* My Request & Due Updates */}
-            <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-                <Text style={{ fontWeight: '800', fontSize: 14 }}>My Request & Due Updates</Text>
-                <Tag text={`${mine.length} items`} color={theme.primary} bg={theme.badgeBg} />
-              </View>
-              <View style={{ flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: C.line, marginBottom: 10 }}>
-                <TouchableOpacity onPress={() => setReqTab('Requests')} style={{ paddingBottom: 8, marginRight: 18, borderBottomWidth: reqTab === 'Requests' ? 2 : 0, borderBottomColor: theme.primary }}>
-                  <Text style={{ fontWeight: '700', fontSize: 13, color: reqTab === 'Requests' ? theme.primary : C.grey }}>Your Requests ({mine.length})</Text>
-                </TouchableOpacity>
-                <TouchableOpacity onPress={() => setReqTab('Due')} style={{ paddingBottom: 8, borderBottomWidth: reqTab === 'Due' ? 2 : 0, borderBottomColor: theme.primary }}>
-                  <Text style={{ fontWeight: '700', fontSize: 13, color: reqTab === 'Due' ? theme.primary : C.grey }}>Your Due Items ({myDue.length})</Text>
-                </TouchableOpacity>
-              </View>
-              {(reqTab === 'Requests' ? mine : myDue).length === 0 ? (
-                <Empty text={reqTab === 'Requests' ? 'No request updates yet.' : 'No due items right now.'} />
-              ) : (
-                (reqTab === 'Requests' ? mine : myDue).map((r) => (
-                  <LoanCard key={r.id} r={r}>
-                    {r.status === 'Requires payment' && <Text style={{ color: C.red, fontSize: 12.5, fontWeight: '700' }}>Payment required — see the Lab Technician.</Text>}
-                    {r.labPermitted && remainingToReturn(r) > 0 && !['On Hold', 'Returned'].includes(r.status) && (
-                      <Btn small title="Return this" color={C.teal} onPress={() => setReturnOpen(true)} />
-                    )}
-                  </LoanCard>
-                ))
-              )}
-            </Card>
-
-            {/* Active & History Sections */}
-            <Section title="My Active Borrowed & Reserved Items" count={myActive.length}>
-              {myActive.length === 0 && <Empty text="No active borrowed or reserved items." />}
-              {myActive.map((r) => <LoanCard key={r.id} r={r} />)}
-            </Section>
-
-            <Section title="Lab Taken & Borrowing History" count={myHistory.length}>
-              {myHistory.length === 0 && <Empty text="No borrowing records yet." />}
-              {myHistory.map((r) => <LoanCard key={r.id} r={r} />)}
-            </Section>
-          </>
+  const hero = (
+    <View style={[{ flex: wide ? 1.15 : undefined, borderRadius: 22, padding: wide ? 20 : 16, margin: 6, justifyContent: 'center' }, gradStyle(T.grad)]}>
+      <View style={{ alignSelf: 'flex-start', backgroundColor: 'rgba(255,255,255,0.22)', borderRadius: 14, paddingHorizontal: 10, paddingVertical: 4, marginBottom: 10 }}>
+        <Text style={{ color: '#fff', fontWeight: '700', fontSize: 11 }}>{heroPill}</Text>
+      </View>
+      <Text style={{ color: '#fff', fontSize: wide ? 26 : 20, fontWeight: '800' }}>{heroTitle}</Text>
+      <Text style={{ color: 'rgba(255,255,255,0.9)', fontSize: 12.5, marginTop: 6 }}>{heroSub}</Text>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 14 }}>
+        {!isTech && (
+          <TouchableOpacity onPress={() => setBorrowOpen(true)} style={{ backgroundColor: '#fff', borderRadius: 22, paddingVertical: 9, paddingHorizontal: 16, marginRight: 8, marginBottom: 6 }}>
+            <Text style={{ color: T.main, fontWeight: '700', fontSize: 13 }}>⊕  {isFaculty ? 'Borrow Waiver / Request' : (left > 0 ? 'Borrow / Reserve' : `Quota Full (${MAX_OVERALL}/${MAX_OVERALL})`)}</Text>
+          </TouchableOpacity>
         )}
-
-        {/* FACULTY VIEW */}
         {isFaculty && (
-          <>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginBottom: 8 }}>
-              <Metric label="Pending Waivers" value={pendingWaivers.length} color={theme.primary} sub="Needs approval" />
-              <Metric label="Payment Waivers" value={paymentWaivers.length} color={theme.primary} sub="Acknowledge & Confirm" />
-              <Metric label="Students Under Me" value={pendingWaivers.length} color="#111827" sub={`${myOverdue} overdue`} />
-              <Metric label="Faculty Quota" value={`${usedUnits} / ${MAX_OVERALL}`} color={theme.primary} sub={`Max ${MAX_PER_ITEM}/item • 14d max`} />
-            </View>
-
-            <Section title="Waivers waiting for you" count={pendingWaivers.length}>
-              {pendingWaivers.length === 0 && <Empty text="No student waivers pending." />}
-              {pendingWaivers.map((r) => (
-                <LoanCard key={r.id} r={r} showBorrower>
-                  <Btn small title="Review Waiver" color={theme.primary} onPress={() => setWaiver(r)} />
-                </LoanCard>
-              ))}
-            </Section>
-
-            <Section title="My requests & loans" count={mine.length}>
-              {mine.length === 0 && <Empty text="No faculty borrowing records yet." />}
-              {mine.map((r) => <LoanCard key={r.id} r={r} />)}
-            </Section>
-          </>
+          <TouchableOpacity onPress={refresh} style={{ borderWidth: 1, borderColor: '#fff', borderRadius: 22, paddingVertical: 9, paddingHorizontal: 16, marginBottom: 6 }}>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 13 }}>↻  Refresh</Text>
+          </TouchableOpacity>
         )}
-
-        {/* LAB TECHNICIAN VIEW */}
         {isTech && (
           <>
-            <Card>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-                <Text style={{ fontWeight: '800', fontSize: 14 }}>Lab Total Units Availability</Text>
-                <Tag text={`${totalEqTypes}/${totalEqTypes} equipment types ready (100% units)`} color={theme.primary} bg={theme.badgeBg} />
-              </View>
-              <Text style={{ fontSize: 22, fontWeight: '900', color: theme.primary, marginTop: 8 }}>{readyUnits} / {totalUnits}</Text>
-              <Text style={{ fontSize: 12, color: C.grey, marginTop: 4 }}>
-                Broken/Damaged qty: {brokenUnits} • On hold/Check: {onHold.length} • Confirmed Waivers: 0
-              </Text>
-            </Card>
-
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -4, marginBottom: 8 }}>
-              <Metric label="Total Units" value={`${readyUnits} / ${totalUnits}`} color={theme.primary} sub={`${totalEqTypes}/10 types ready`} />
-              <Metric label="Permit Queue" value={awaitingPermit.length} color={C.orange} sub={`${activeLoans.length} active out`} />
-              <Metric label="Confirmed Waivers" value={0} color={theme.primary} sub="Ready for status update" />
-              <Metric label="On Hold / Broken" value={`${onHold.length} / ${brokenUnits}`} color={delinquent.length ? C.red : '#111827'} sub={`Delinquent: ${delinquent.length}`} />
-            </View>
-
-            <Section title="Requests Awaiting Permit" count={awaitingPermit.length}>
-              {awaitingPermit.length === 0 && <Empty text="No pending permit requests." />}
-              {awaitingPermit.map((r) => (
-                <LoanCard key={r.id} r={r} showBorrower>
-                  <Btn small title="Approve & Release" color={theme.primary}
-                    onPress={() => run(() => permitBorrow({ tech: user, rec: r }), `Approved ${r.borrowerName}'s request.`)} />
-                </LoanCard>
-              ))}
-            </Section>
-
-            <Section title="Return Waiver & Condition Check" count={onHold.length}>
-              {onHold.length === 0 && <Empty text="No active items currently out for inspection." />}
-              {onHold.map((r) => (
-                <LoanCard key={r.id} r={r} showBorrower>
-                  <Text style={{ fontSize: 12.5, marginRight: 10 }}>Claimed: {r.returnCondition || '—'} • Qty {r.pendingReturnQuantity}</Text>
-                  <Btn small title="Inspect" color={theme.primary} onPress={() => openInspect(r)} />
-                </LoanCard>
-              ))}
-            </Section>
-
-            <Section title="Requires payment" count={needsPayment.length}>
-              {needsPayment.length === 0 && <Empty text="No unpaid damages." />}
-              {needsPayment.map((r) => (
-                <LoanCard key={r.id} r={r} showBorrower>
-                  <Btn small title="Payment received → close" color={C.purple}
-                    onPress={() => run(() => settlePayment({ tech: user, rec: r }), 'Payment recorded; record closed.')} />
-                </LoanCard>
-              ))}
-            </Section>
-
-            <Section title="Active loans" count={activeLoans.length}>
-              {activeLoans.length === 0 && <Empty text="No items currently out." />}
-              {activeLoans.map((r) => <LoanCard key={r.id} r={r} showBorrower />)}
-            </Section>
+            <TouchableOpacity onPress={() => nav.push('Catalog')} style={{ backgroundColor: '#fff', borderRadius: 22, paddingVertical: 9, paddingHorizontal: 16, marginRight: 8, marginBottom: 6 }}>
+              <Text style={{ color: T.main, fontWeight: '700', fontSize: 13 }}>▦  Browse Equipment</Text>
+            </TouchableOpacity>
+            <TouchableOpacity onPress={() => setMembersOpen(true)} style={{ backgroundColor: '#fff', borderRadius: 22, paddingVertical: 9, paddingHorizontal: 16, marginBottom: 6 }}>
+              <Text style={{ color: T.main, fontWeight: '700', fontSize: 13 }}>👥  Members</Text>
+            </TouchableOpacity>
           </>
         )}
+      </View>
+    </View>
+  );
+
+  const sideCard = (
+    <View style={{ flex: wide ? 1 : undefined, backgroundColor: '#fff', borderRadius: 22, borderWidth: 1, borderColor: T.soft, padding: wide ? 20 : 16, margin: 6, justifyContent: 'center' }}>
+      {isTech ? (
+        <>
+          <Text style={{ fontSize: 16, fontWeight: '700' }}>Lab Total Units Availability</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: wide ? 34 : 28, fontWeight: '800', color: T.main, marginRight: 12 }}>{availUnits} / {totalUnits}</Text>
+            <Text style={{ fontSize: 12.5 }}>{readyTypes}/{eqs.length} equipment types ready ({totalUnits ? Math.round((availUnits / totalUnits) * 100) : 0}% units)</Text>
+          </View>
+          <Bar pct={totalUnits ? (availUnits / totalUnits) * 100 : 0} color={T.main} />
+          <Text style={{ fontSize: 12, color: C.grey, marginTop: 10 }}>Broken/Damaged qty: {brokenUnits} • On hold/Check: {onHold.length} • Confirmed Waivers: {confirmedPay}</Text>
+        </>
+      ) : isFaculty ? (
+        <>
+          <Text style={{ fontSize: 16, fontWeight: '700' }}>Class Waiver Authorization Rate</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: wide ? 34 : 28, fontWeight: '800', color: T.main, marginRight: 12 }}>{ratePct}%</Text>
+            <Text style={{ fontSize: 12.5 }}>{approvedCount} approved of {facRecords.length} student requests</Text>
+          </View>
+          <Bar pct={ratePct} color={T.main} />
+          <Text style={{ fontSize: 12, color: C.grey, marginTop: 10 }}>Total units: {availUnits}/{totalUnits} • Broken/Damaged qty: {brokenUnits} • Overdue: {facRecords.filter(isDelinquent).length}</Text>
+        </>
+      ) : (
+        <>
+          <Text style={{ fontSize: 16, fontWeight: '700' }}>My Borrowing Quota (Max {MAX_PER_ITEM}/Item • Max {MAX_OVERALL} Total)</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: wide ? 34 : 28, fontWeight: '800', color: T.main, marginRight: 12 }}>{out} / {MAX_OVERALL}</Text>
+            <Text style={{ fontSize: 12.5 }}>{left} units remaining across all equipment</Text>
+          </View>
+          <Bar pct={(out / MAX_OVERALL) * 100} color={T.main} />
+          <Text style={{ fontSize: 12, color: C.grey, marginTop: 10 }}>Lab equipment ready: {readyTypes}/{eqs.length} types ({availUnits}/{totalUnits} units) • Broken qty: {brokenUnits}</Text>
+        </>
+      )}
+    </View>
+  );
+
+  const requestsList = mine.filter((r) => !isActive(r) && r.status !== 'Returned');
+  const historyList = mine.filter((r) => r.status === 'Returned');
+
+  return (
+    <View style={{ flex: 1 }}>
+      {topBar}
+      {bubble && (
+        <View style={{ position: 'absolute', right: 14, top: (wide ? 68 : TOP_INSET + 56), zIndex: 20, width: 320, maxWidth: '92%', backgroundColor: '#fff', borderRadius: 16, borderWidth: 1, borderColor: T.soft, padding: 14, shadowColor: '#000', shadowOpacity: 0.15, shadowRadius: 12, elevation: 8 }}>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 8 }}>
+            <Text style={{ fontWeight: '800', fontSize: 14 }}>Notifications</Text>
+            <TouchableOpacity onPress={() => { setBubble(false); nav.push('Notifications'); }}><Text style={{ color: T.main, fontWeight: '700', fontSize: 12.5 }}>See all</Text></TouchableOpacity>
+          </View>
+          {myNotifs.length === 0 && <Text style={{ color: C.grey, fontSize: 13 }}>No notifications yet.</Text>}
+          {myNotifs.map((n) => (
+            <View key={n.id} style={{ backgroundColor: T.soft, borderRadius: 10, padding: 9, marginBottom: 7 }}>
+              <Text style={{ fontSize: 12.5 }} numberOfLines={2}>{n.message}</Text>
+            </View>
+          ))}
+          {unread > 0 && <Text onPress={() => run(() => markNotificationsRead(data.notifications.filter((n) => notifIsForUser(n, user) && !n.isRead).map((n) => n.id)))}
+            style={{ color: T.main, fontWeight: '700', fontSize: 12, textAlign: 'right' }}>Mark all read</Text>}
+        </View>
+      )}
+      <Page bg={T.bg}>
+        {alerts && (isTech ? (myOverdue > 0 || delinquent.length > 0) : myOverdue > 0) && (
+          <View style={{ backgroundColor: '#FEE2E2', borderWidth: 1.2, borderColor: '#DC2626', borderRadius: 12, padding: 12, margin: 6, marginBottom: 8 }}>
+            <Text style={{ color: '#7F1D1D', fontWeight: '700', fontSize: 13 }}>
+              {isTech || isFaculty ? `OVERDUE / DELINQUENT ALERT: ${Math.max(delinquent.length, myOverdue)} past-deadline record(s) in ${user.labName}.` : 'OVERDUE / DELINQUENT ALERT: You have passed your return deadline.'}
+            </Text>
+          </View>
+        )}
+        <View style={row}>{hero}{sideCard}</View>
+
+        {/* ===== STUDENT ===== */}
+        {!isTech && !isFaculty && (
+          <>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 }}>
+              <Stat color={T.main} label="My Borrowed Units" value={`${out} / ${MAX_OVERALL}`} sub={`Max ${MAX_PER_ITEM} per item`} />
+              <Stat color={T.main} label="My Active & Reserved" value={`${myActive.length} / ${mine.length}`} sub={`Notify queue: ${myWaitlist}`} />
+              <Stat color={T.main} label="Lab Ready Units" value={`${availUnits} / ${totalUnits}`} sub={`Broken/Damaged qty: ${brokenUnits}`} />
+              <Stat color={T.main} label="Max Loan Window" value={`${maxBorrowDays(user)} days`} sub="Urgent or Reserved" />
+            </View>
+            <View style={row}>
+              <Panel style={{ flex: wide ? 1 : undefined, marginRight: wide ? 12 : 0 }} title="Student Guide & Payment Waiver Steps" badge="Student Guide" badgeColor={T.main}>
+                <Text style={{ fontSize: 13, marginBottom: 6 }}>• Pick Urgent for right-now borrowing or Reserved with a calendar date (Max {MAX_PER_ITEM}/item, {MAX_OVERALL} total).</Text>
+                <Text style={{ fontSize: 13, marginBottom: 6 }}>• Your professor must approve the waiver, then the Lab Technician releases the item.</Text>
+                <Text style={{ fontSize: 13 }}>• If an item shows "Requires payment", settle it with the Lab Technician.</Text>
+              </Panel>
+              <Panel style={{ flex: wide ? 1 : undefined }} title="My Request & Due Updates" badge={`${requestsList.length + myActive.length} items`} badgeColor={T.main}>
+                <Tabs options={[`Your Requests (${requestsList.length})`, `Your Due Items (${myActive.length})`]}
+                  value={reqTab === 'req' ? `Your Requests (${requestsList.length})` : `Your Due Items (${myActive.length})`}
+                  onChange={(o) => setReqTab(o.startsWith('Your Requests') ? 'req' : 'due')} color={T.main} />
+                {(reqTab === 'req' ? requestsList : myActive).length === 0 && <Empty text={reqTab === 'req' ? 'No request updates yet.' : 'No active due items.'} />}
+                {(reqTab === 'req' ? requestsList : myActive).map((r) => (
+                  <LoanCard key={r.id} r={r} T={T}>
+                    {r.status === 'Requires payment' && <Text style={{ color: C.red, fontSize: 12.5, fontWeight: '700' }}>Payment required — see the Lab Technician.</Text>}
+                  </LoanCard>
+                ))}
+              </Panel>
+            </View>
+            <Panel title="My Active Borrowed & Reserved Items" badge={`${myActive.length} active`} badgeColor={T.main}>
+              {myActive.length === 0 && <Empty text="No active borrowed or reserved items." />}
+              {myActive.map((r) => (
+                <LoanCard key={r.id} r={r} T={T}>
+                  <Btn small title="Return this" color="#15803D" onPress={() => setReturnOpen(true)} />
+                </LoanCard>
+              ))}
+            </Panel>
+            <Panel title="Lab Taken & Borrowing History" badge={`${historyList.length} total`} badgeColor={T.main}>
+              {historyList.length === 0 && <Empty text="No borrowing records yet." />}
+              {historyList.map((r) => <LoanCard key={r.id} r={r} T={T} />)}
+            </Panel>
+          </>
+        )}
+
+        {/* ===== FACULTY ===== */}
+        {isFaculty && (
+          <>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 }}>
+              <Stat color={T.main} label="Pending Waivers" value={pendingWaivers.length} sub="Needs approval" />
+              <Stat color={T.main} label="Payment Waivers" value={facPayment.length} sub="Acknowledge & Confirm" />
+              <Stat color={T.main} label="Students Under Me" value={new Set(facRecords.map((r) => r.borrowerId)).size} sub={`${facRecords.filter(isDelinquent).length} overdue`} />
+              <Stat color={T.main} label="Faculty Quota" value={`${out} / ${MAX_OVERALL}`} sub={`Max ${MAX_PER_ITEM}/item • ${maxBorrowDays(user)}d max`} />
+            </View>
+            <View style={row}>
+              <View style={{ flex: wide ? 1 : undefined, marginRight: wide ? 12 : 0 }}>
+                <Panel title="Broken Item Payment Waiver Authorization" badge={`${facPayment.length} waivers`} badgeColor={T.main}>
+                  {facPayment.length === 0 && <Empty text="No broken-item payment waivers under your name." />}
+                  {facPayment.map((r) => <LoanCard key={r.id} r={r} T={T} showBorrower />)}
+                </Panel>
+                <Panel title="Borrow & Waiver Updates" badge={`${myNotifs.length} latest`} badgeColor={T.main}>
+                  {myNotifs.length === 0 && <Empty text="No recent updates yet." />}
+                  {myNotifs.map((n) => (
+                    <View key={n.id} style={{ marginBottom: 8 }}>
+                      <Text style={{ fontWeight: '700', fontSize: 13 }}>{n.title}</Text>
+                      <Text style={{ fontSize: 12.5, color: C.grey }}>{n.message}</Text>
+                    </View>
+                  ))}
+                </Panel>
+              </View>
+              <View style={{ flex: wide ? 1 : undefined }}>
+                <Panel title="Students Under My Name" badge={`${facRecords.length} records`} badgeColor={T.main}>
+                  {facRecords.length === 0 && <Empty text="No student records under your name yet." />}
+                  {facRecords.map((r) => <LoanCard key={r.id} r={r} T={T} showBorrower />)}
+                </Panel>
+                <Panel title="Pending Student Waiver Requests" badge={`${pendingWaivers.length} pending`} badgeColor="#D97706">
+                  {pendingWaivers.length === 0 && <Empty text="No pending waivers." />}
+                  {pendingWaivers.map((r) => (
+                    <LoanCard key={r.id} r={r} T={T} showBorrower>
+                      <Btn small title="Review Waiver" color={T.main} onPress={() => setWaiver(r)} />
+                    </LoanCard>
+                  ))}
+                </Panel>
+                <Panel title="My Faculty Borrowing Records" badge={`${mine.length} records`} badgeColor={T.main}>
+                  {mine.length === 0 && <Empty text="No faculty borrowing records yet." />}
+                  {mine.map((r) => (
+                    <LoanCard key={r.id} r={r} T={T}>
+                      {isActive(r) && <Btn small title="Return this" color="#15803D" onPress={() => setReturnOpen(true)} />}
+                    </LoanCard>
+                  ))}
+                </Panel>
+              </View>
+            </View>
+          </>
+        )}
+
+        {/* ===== LAB TECHNICIAN ===== */}
+        {isTech && (
+          <>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginHorizontal: -6 }}>
+              <Stat color={T.main} label="Total Units" value={`${availUnits} / ${totalUnits}`} sub={`${readyTypes}/${eqs.length} types ready`} />
+              <Stat color={T.main} label="Permit Queue" value={awaitingPermit.length} sub={`${activeLoans.length} active out`} />
+              <Stat color={T.main} label="Confirmed Waivers" value={confirmedPay} sub="Ready for status update" />
+              <Stat color={T.main} label="On Hold / Broken" value={`${onHold.length} / ${brokenUnits}`} sub={`Delinquent: ${delinquent.length}`} />
+            </View>
+            <View style={row}>
+              <View style={{ flex: wide ? 1 : undefined, marginRight: wide ? 12 : 0 }}>
+                <Panel
+                  title={
+                    wide ? (
+                      <Text style={{ fontSize: 16, fontWeight: '800' }}>Equipment Condition & Stock Editor</Text>
+                    ) : (
+                      <TouchableOpacity
+                        onPress={() => setStockOpen(!stockOpen)}
+                        activeOpacity={0.75}
+                        style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}
+                      >
+                        <Text style={{ fontSize: 16, fontWeight: '800', marginRight: 6, flexShrink: 1 }}>
+                          Equipment Condition & Stock Editor
+                        </Text>
+                        <Text style={{ fontSize: 13, color: T.main, fontWeight: '800' }}>
+                          {stockOpen ? '▲' : '▼'}
+                        </Text>
+                      </TouchableOpacity>
+                    )
+                  }
+                  badge="Live Stock Control"
+                  badgeColor="#0F766E"
+                >
+                  {showStock && (
+                    <>
+                      {eqs.length === 0 && <Empty text="No equipment in this lab." />}
+                      {eqs.map((e) => (
+                        <View
+                          key={e.id}
+                          style={{
+                            borderBottomWidth: 1,
+                            borderBottomColor: '#F3F4F6',
+                            paddingVertical: wide ? 8 : 6,
+                            flexDirection: wide ? 'row' : 'column',
+                            alignItems: wide ? 'center' : 'stretch',
+                          }}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', flex: wide ? 1 : undefined, marginBottom: wide ? 0 : 4, marginRight: wide ? 8 : 0 }}>
+                            <EquipImage path={e.imagePath} size={wide ? 32 : 28} />
+                            <Text style={{ flex: 1, marginLeft: 8, fontWeight: '700', fontSize: 12.5 }} numberOfLines={1}>
+                              {e.name} ({e.availableStock}/{e.totalStock})
+                            </Text>
+                          </View>
+                          <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'stretch' }}>
+                            <View style={{ width: wide ? 150 : undefined, marginRight: wide ? 8 : 0, marginBottom: wide ? -10 : 0 }}>
+                              <Select
+                                color={T.main}
+                                options={['Good / Ready', 'Needs Cleaning', 'Broken / Damaged']}
+                                value={['Good / Ready', 'Needs Cleaning', 'Broken / Damaged'].includes(e.conditionStatus) ? e.conditionStatus : 'Good / Ready'}
+                                onChange={(v) => run(() => setEquipmentCondition({ tech: user, eq: e, condition: v }), `${e.name}: ${v}`)}
+                              />
+                            </View>
+                            <View style={{ width: wide ? 125 : undefined, marginBottom: wide ? -10 : 0 }}>
+                              <Select
+                                color={T.main}
+                                options={['Available', 'Unavailable']}
+                                value={e.availabilityOverride === false || e.status === 'Unavailable' ? 'Unavailable' : 'Available'}
+                                onChange={(v) => run(() => setEquipmentAvailability({ tech: user, eq: e, available: v === 'Available' }), `${e.name}: ${v}`)}
+                              />
+                            </View>
+                          </View>
+                        </View>
+                      ))}
+                    </>
+                  )}
+                </Panel>
+                <Panel title="Confirmed Payment Waivers (From Professors)" badge={`${confirmedPay} ready`} badgeColor={T.main}>
+                  <Text style={{ fontSize: 12.5, color: C.grey }}>• Payment waivers arrive here only after the student updates to "Payment Confirmed" and the professor clicks "Confirm".</Text>
+                  <Text style={{ fontSize: 12.5, color: C.grey, marginTop: 4 }}>No teacher-confirmed payment waivers awaiting status update yet.</Text>
+                </Panel>
+                <Panel title="Requests Awaiting Permit" badge={`${awaitingPermit.length} pending`} badgeColor="#D97706">
+                  {awaitingPermit.length === 0 && <Empty text="No pending permit requests." />}
+                  {awaitingPermit.map((r) => (
+                    <LoanCard key={r.id} r={r} T={T} showBorrower>
+                      <Btn small title="Approve & Release" color={T.main}
+                        onPress={() => run(() => permitBorrow({ tech: user, rec: r }), `Approved ${r.borrowerName}'s request.`)} />
+                    </LoanCard>
+                  ))}
+                </Panel>
+                <Panel title="Returns on Hold (Inspect)" badge={`${onHold.length} waiting`} badgeColor={T.main}>
+                  {onHold.length === 0 && <Empty text="No returns waiting for inspection." />}
+                  {onHold.map((r) => (
+                    <LoanCard key={r.id} r={r} T={T} showBorrower>
+                      <Text style={{ fontSize: 12.5, marginRight: 10, marginBottom: 4 }}>Claimed: {r.returnCondition || '—'} • Qty {r.pendingReturnQuantity}</Text>
+                      <Btn small title="Inspect" color={T.main} onPress={() => openInspect(r)} />
+                    </LoanCard>
+                  ))}
+                </Panel>
+                <Panel title="Requires Payment" badge={`${needsPayment.length} due`} badgeColor={C.red}>
+                  {needsPayment.length === 0 && <Empty text="No unpaid damages." />}
+                  {needsPayment.map((r) => (
+                    <LoanCard key={r.id} r={r} T={T} showBorrower>
+                      <Btn small title="Payment received → close" color={C.purple}
+                        onPress={() => run(() => settlePayment({ tech: user, rec: r }), 'Payment recorded; record closed.')} />
+                    </LoanCard>
+                  ))}
+                </Panel>
+              </View>
+              <View style={{ flex: wide ? 1 : undefined }}>
+                <Panel title="All Lab Updates & Operations Notes" badge={`${Math.min(5, data.audit.length)} latest`} badgeColor={T.main}>
+                  {data.audit.length === 0 && <Empty text="No updates yet." />}
+                  {data.audit.slice(0, 5).map((a) => <Text key={a.id} style={{ fontSize: 12.5, marginBottom: 6 }}>• {a.summary}</Text>)}
+                </Panel>
+                <Panel title="Return Waiver & Condition Check" badge={`${activeLoans.length} active`} badgeColor="#2563EB">
+                  {activeLoans.length === 0 && <Empty text="No active items currently out." />}
+                  {activeLoans.map((r) => <LoanCard key={r.id} r={r} T={T} showBorrower />)}
+                </Panel>
+                <Panel
+                  title={
+                    wide ? (
+                      <Text style={{ fontSize: 16, fontWeight: '800' }}>Lab Records Matrix (All)</Text>
+                    ) : (
+                      <TouchableOpacity
+                        onPress={() => setMatrixOpen(!matrixOpen)}
+                        activeOpacity={0.75}
+                        style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}
+                      >
+                        <Text style={{ fontSize: 16, fontWeight: '800', marginRight: 6, flexShrink: 1 }}>
+                          Lab Records Matrix (All)
+                        </Text>
+                        <Text style={{ fontSize: 13, color: T.main, fontWeight: '800' }}>
+                          {matrixOpen ? '▲' : '▼'}
+                        </Text>
+                      </TouchableOpacity>
+                    )
+                  }
+                  badge={`${matrixRows.length} records`}
+                  badgeColor={T.main}
+                >
+                  {showMatrix && (
+                    <>
+                      <Chips options={['All', 'Permit', 'On Hold', 'Payments', 'Delinquent']} value={matrix} onChange={setMatrix} color={T.main} />
+                      {matrixRows.length === 0 && <Empty text={`No records match "${matrix}".`} />}
+                      {matrixRows.slice(0, 30).map((r) => <LoanCard key={r.id} r={r} T={T} showBorrower />)}
+                    </>
+                  )}
+                </Panel>
+              </View>
+            </View>
+          </>
+        )}
+        <View style={{ alignItems: 'center', marginTop: 4 }}><Btn small kind="outline" color={C.grey} title="↻ Refresh" onPress={refresh} /></View>
       </Page>
 
       <BorrowDialog visible={borrowOpen} onClose={() => setBorrowOpen(false)} />
       <ReturnDialog visible={returnOpen} onClose={() => setReturnOpen(false)} />
       <WaiverDialog visible={!!waiver} record={waiver} onClose={() => setWaiver(null)} />
 
-      {/* Inspect Returned Item Modal */}
+      <Sheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} title={`⚙️  ${user.role} Settings`}
+        footer={<><Btn title="Cancel" kind="outline" color={T.main} onPress={() => setSettingsOpen(false)} style={{ marginRight: 8 }} />
+          <Btn title="Save" color={T.main} onPress={() => setSettingsOpen(false)} /></>}>
+        <SettingRow label="Due-date & delinquency alerts" value={alerts} onChange={setAlerts} color={T.main} />
+        <SettingRow label="Compact web card spacing" value={compact} onChange={setCompact} color={T.main} />
+        <SettingRow label="Equipment condition notifications" value={condNotifs} onChange={setCondNotifs} color={T.main} />
+        <Btn kind="outline" color={C.red} title="Log out" onPress={() => { setSettingsOpen(false); signOut(); }} />
+      </Sheet>
+
+      <Sheet visible={membersOpen} onClose={() => setMembersOpen(false)} title={`${user.labName} • Members`}
+        footer={<Btn title="Close" kind="outline" color={T.main} onPress={() => setMembersOpen(false)} />}>
+        {(() => {
+          const students = data.profiles.filter((p) => p.role === 'Student');
+          const teachers = data.profiles.filter((p) => p.role === 'Faculty');
+          const list = memberTab.startsWith('Students') ? students : teachers;
+          return (
+            <>
+              <Tabs options={[`Students (${students.length})`, `Teachers (${teachers.length})`]}
+                value={memberTab.startsWith('Students') ? `Students (${students.length})` : `Teachers (${teachers.length})`}
+                onChange={(o) => setMemberTab(o)} color={T.main} />
+              {list.length === 0 && <Empty text={memberTab.startsWith('Students') ? 'No registered students yet.' : 'No registered teachers yet.'} />}
+              {list.map((p) => (
+                <View key={p.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' }}>
+                  <Text style={{ fontWeight: '700' }}>{p.fullName}</Text>
+                  <Text style={{ fontSize: 12, color: C.grey }}>{p.userId} • {p.email}{p.department ? ` • ${p.department}` : ''}</Text>
+                </View>
+              ))}
+            </>
+          );
+        })()}
+      </Sheet>
+
       <Sheet visible={!!inspect} onClose={() => setInspect(null)} title="Inspect Returned Item"
-        footer={<><Btn title="Cancel" kind="outline" onPress={() => setInspect(null)} style={{ marginRight: 8 }} />
-          <Btn title={isBrokenText(inspCond) ? 'Flag: Requires payment' : 'Verify Return'} color={isBrokenText(inspCond) ? C.red : theme.primary} onPress={doInspect} /></>}>
+        footer={<><Btn title="Cancel" kind="outline" color={T.main} onPress={() => setInspect(null)} style={{ marginRight: 8 }} />
+          <Btn title={isBrokenText(inspCond) ? 'Flag: Requires payment' : 'Verify Return'} color={isBrokenText(inspCond) ? C.red : T.main} onPress={doInspect} /></>}>
         {inspect && (
           <>
             <Text style={{ fontWeight: '800' }}>{inspect.pendingReturnQuantity} x {inspect.equipmentName} ({inspect.modelCode})</Text>
             <Text style={{ color: C.grey, marginVertical: 6 }}>From {inspect.borrowerName} • Claimed: {inspect.returnCondition || '—'}</Text>
             <Label>What did you find?</Label>
-            <Chips options={CONDITIONS} value={inspCond} onChange={setInspCond} color={theme.primary} />
+            <Chips options={CONDITIONS} value={inspCond} onChange={setInspCond} color={T.main} />
             <Field label="Note (optional)" value={inspNote} onChangeText={setInspNote} multiline />
           </>
-        )}
-      </Sheet>
-
-      {/* Settings Modal matching Flutter's Student/User Settings dialog */}
-      <Sheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} title={`${user.role} Settings`}
-        footer={<>
-          <Btn title="Cancel" kind="outline" small onPress={() => setSettingsOpen(false)} style={{ marginRight: 8 }} />
-          <Btn title="Save" small color={theme.primary} onPress={() => setSettingsOpen(false)} />
-        </>}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <Text style={{ fontSize: 13.5, fontWeight: '600' }}>Due-date & delinquency alerts</Text>
-          <Switch value={alertsOn} onValueChange={setAlertsOn} trackColor={{ true: theme.primary }} />
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <Text style={{ fontSize: 13.5, fontWeight: '600' }}>Compact web card spacing</Text>
-          <Switch value={compactCards} onValueChange={setCompactCards} trackColor={{ true: theme.primary }} />
-        </View>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
-          <Text style={{ fontSize: 13.5, fontWeight: '600' }}>Equipment condition notifications</Text>
-          <Switch value={condNotifs} onValueChange={setCondNotifs} trackColor={{ true: theme.primary }} />
-        </View>
-        <Btn kind="outline" color={C.red} title="→  Log out" onPress={() => { setSettingsOpen(false); signOut(); }} />
-      </Sheet>
-
-      {/* Lab Members Modal matching Flutter's "<Lab> • Members" dialog */}
-      <Sheet visible={membersOpen} onClose={() => setMembersOpen(false)} title={`${user.labName} • Members`}
-        footer={<Btn title="Close" kind="outline" small onPress={() => setMembersOpen(false)} />}>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-around', borderBottomWidth: 1, borderBottomColor: C.line, marginBottom: 14 }}>
-          <TouchableOpacity onPress={() => setMemberTab('Students')} style={{ paddingBottom: 8, borderBottomWidth: memberTab === 'Students' ? 2 : 0, borderBottomColor: theme.primary }}>
-            <Text style={{ fontWeight: '700', color: memberTab === 'Students' ? theme.primary : C.grey }}>Students ({students.length})</Text>
-          </TouchableOpacity>
-          <TouchableOpacity onPress={() => setMemberTab('Teachers')} style={{ paddingBottom: 8, borderBottomWidth: memberTab === 'Teachers' ? 2 : 0, borderBottomColor: theme.primary }}>
-            <Text style={{ fontWeight: '700', color: memberTab === 'Teachers' ? theme.primary : C.grey }}>Teachers ({teachers.length})</Text>
-          </TouchableOpacity>
-        </View>
-        {(memberTab === 'Students' ? students : teachers).length === 0 ? (
-          <Text style={{ textAlign: 'center', color: C.grey, paddingVertical: 24 }}>
-            No registered {memberTab.toLowerCase()} yet.
-          </Text>
-        ) : (
-          (memberTab === 'Students' ? students : teachers).map((m) => (
-            <View key={m.id} style={{ paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: '#F3F4F6' }}>
-              <Text style={{ fontWeight: '700', fontSize: 13.5 }}>{m.fullName} ({m.userId})</Text>
-              <Text style={{ fontSize: 12, color: C.grey }}>{m.department || 'General'} • {m.email}</Text>
-            </View>
-          ))
         )}
       </Sheet>
     </View>

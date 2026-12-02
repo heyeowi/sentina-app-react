@@ -1,10 +1,10 @@
 // components/ReturnDialog.js
 import { useState } from 'react';
-import { Text, TouchableOpacity, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { submitReturn } from '../lib/actions';
 import { CONDITIONS, formatShortDate, remainingToReturn } from '../lib/rules';
-import { Btn, C, Chips, EquipImage, Field, Label, Sheet, Stepper } from './ui';
+import { Btn, C, Field, Label, roleTheme, Select, Sheet, Stepper } from './ui';
 
 export default function ReturnDialog({ visible, onClose, initialRecord }) {
   const { user, data, run } = useApp();
@@ -14,6 +14,7 @@ export default function ReturnDialog({ visible, onClose, initialRecord }) {
   const [remarks, setRemarks] = useState('');
   const [busy, setBusy] = useState(false);
   if (!user) return null;
+  const theme = roleTheme(user.role);
 
   const loans = data.borrows.filter(
     (r) => r.borrowerId.toLowerCase() === user.userId.toLowerCase() &&
@@ -37,7 +38,7 @@ export default function ReturnDialog({ visible, onClose, initialRecord }) {
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Return Borrowed Equipment"
-      footer={loans.length ? <><Btn title="Cancel" kind="outline" onPress={onClose} style={{ marginRight: 8 }} />
+      footer={loans.length ? <><Btn title="Cancel" kind="outline" color={C.grey} onPress={onClose} style={{ marginRight: 8 }} />
         <Btn title={busy ? 'Sending…' : 'Submit Return'} color={C.teal} onPress={confirm} disabled={busy} /></> : null}>
       {loans.length === 0 ? (
         <View style={{ alignItems: 'center', padding: 20 }}>
@@ -49,23 +50,13 @@ export default function ReturnDialog({ visible, onClose, initialRecord }) {
         </View>
       ) : (
         <>
-          <Label>Select item to return</Label>
-          {loans.map((r) => (
-            <TouchableOpacity key={r.id} onPress={() => { setSelId(r.id); setQty(null); }}
-              style={{ flexDirection: 'row', alignItems: 'center', padding: 9, marginBottom: 6, borderRadius: 10, borderWidth: 1,
-                borderColor: rec && rec.id === r.id ? C.teal : C.line, backgroundColor: rec && rec.id === r.id ? '#ECFDF5' : '#fff' }}>
-              <EquipImage path={(data.equipment.find((e) => e.id === r.equipmentId) || {}).imagePath} size={34} />
-              <View style={{ marginLeft: 8, flex: 1 }}>
-                <Text style={{ fontWeight: '700', fontSize: 13 }}>{r.equipmentName} ({r.modelCode})</Text>
-                <Text style={{ fontSize: 11.5, color: C.grey }}>{remainingToReturn(r)} to return • Due {formatShortDate(r.dueDate)}</Text>
-              </View>
-            </TouchableOpacity>
-          ))}
+          <Select label="Borrowed Item" color={C.teal}
+            options={loans.map((r) => ({ value: r.id, label: `${remainingToReturn(r)}x ${r.equipmentName} (Due ${formatShortDate(r.dueDate)})` }))}
+            value={rec ? rec.id : null} onChange={(id) => { setSelId(id); setQty(null); }} />
           <Label>Quantity to return (max {remaining})</Label>
           <Stepper value={q} onChange={setQty} min={1} max={remaining} accent={C.teal} />
-          <Label>Condition of the item</Label>
-          <Chips options={CONDITIONS} value={cond} onChange={setCond} color={C.teal} />
-          <Field label="Remarks (optional)" value={remarks} onChangeText={setRemarks} multiline />
+          <Select label="Condition" options={CONDITIONS} value={cond} onChange={setCond} color={C.teal} />
+          <Field label="Notes (Optional)" value={remarks} onChangeText={setRemarks} multiline />
         </>
       )}
     </Sheet>

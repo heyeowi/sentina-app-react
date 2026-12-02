@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { Text, TouchableOpacity, View } from 'react-native';
 import { useApp } from '../context/AppContext';
 import { submitBorrow } from '../lib/actions';
 import {
@@ -10,7 +10,7 @@ import {
   maxBorrowDays, remainingItem, remainingOverall,
   searchFaculty,
 } from '../lib/rules';
-import { Btn, C, Chips, EquipImage, ErrorBox, Field, Label, roleTheme, Sheet, Stepper } from './ui';
+import { Btn, C, ErrorBox, Field, Label, roleTheme, Segmented, Select, Sheet, Stepper } from './ui';
 
 export default function BorrowDialog({ visible, onClose, initialEquipment }) {
   const { user, data, run } = useApp();
@@ -67,7 +67,7 @@ export default function BorrowDialog({ visible, onClose, initialEquipment }) {
 
   return (
     <Sheet visible={visible} onClose={onClose} title={`Borrow / Reserve • ${user.labName}`}
-      footer={<><Btn title="Cancel" kind="outline" onPress={onClose} style={{ marginRight: 8 }} />
+      footer={<><Btn title="Cancel" kind="outline" color={theme.primary} onPress={onClose} style={{ marginRight: 8 }} />
         <Btn title={busy ? 'Sending…' : 'Submit Request'} color={theme.primary} onPress={submit} disabled={busy || !selected} /></>}>
       <Text style={{ fontSize: 11.5, color: C.grey, marginBottom: 10 }}>
         {user.fullName} ({user.role}) • Max {MAX_PER_ITEM}/item • {overallLeft}/{MAX_OVERALL} overall left
@@ -75,7 +75,7 @@ export default function BorrowDialog({ visible, onClose, initialEquipment }) {
       <ErrorBox text={err} />
 
       <Label>Request Type</Label>
-      <Chips options={['Urgent', 'Reserved']} value={mode} onChange={setMode} color={theme.primary} />
+      <Segmented options={[{ value: 'Urgent', label: 'Urgent (Now)' }, { value: 'Reserved', label: 'Reserved (Early / Later)' }]} value={mode} onChange={setMode} color={theme.primary} />
       {mode === 'Reserved' && (
         <>
           <Label>Start date: {formatShortDate(startDate)} (in {startOffset} day/s)</Label>
@@ -83,27 +83,22 @@ export default function BorrowDialog({ visible, onClose, initialEquipment }) {
         </>
       )}
 
-      <Label>Equipment</Label>
-      <View style={{ borderWidth: 1, borderColor: C.line, borderRadius: 10, maxHeight: 170, marginBottom: 10 }}>
-        <ScrollView nestedScrollEnabled>
-          {items.length === 0 && <Text style={{ padding: 12, color: C.grey }}>Nothing available right now.</Text>}
-          {items.slice(0, 60).map((e) => (
-            <TouchableOpacity key={e.id} onPress={() => { setEqId(e.id); setQty(1); }}
-              style={{ flexDirection: 'row', alignItems: 'center', padding: 8, backgroundColor: selected && selected.id === e.id ? theme.soft : '#fff' }}>
-              <EquipImage path={e.imagePath} size={30} />
-              <Text style={{ marginLeft: 8, flex: 1, fontSize: 13 }}>{e.name} ({e.modelCode})</Text>
-              <Text style={{ fontSize: 12, color: C.grey }}>{e.availableStock} left</Text>
-            </TouchableOpacity>
-          ))}
-        </ScrollView>
-      </View>
+      <Select label="Equipment" color={theme.primary}
+        options={items.slice(0, 60).map((e) => ({ value: e.id, label: `${e.name} (${e.modelCode}) — Avail: ${e.availableStock}/${e.totalStock}` }))}
+        value={selected ? selected.id : null}
+        onChange={(id) => { setEqId(id); setQty(1); }} />
 
-      <Label>Quantity (max {maxQty})</Label>
+      <Label>Qty (Max {MAX_PER_ITEM} • Left: {maxQty})</Label>
       <Stepper value={safeQty} onChange={setQty} min={maxQty > 0 ? 1 : 0} max={maxQty} accent={theme.primary} />
 
-      <Label>Duration: {days} day(s) (max {maxBorrowDays(user)})</Label>
-      <Stepper value={days} onChange={setDays} min={1} max={maxBorrowDays(user)} accent={theme.primary} />
-      <Text style={{ fontSize: 12, color: C.grey, marginBottom: 10 }}>Due: {formatShortDate(addDays(startDate, days))}</Text>
+      <Select label={`Duration (Max ${maxBorrowDays(user)}d)`} color={theme.primary}
+        options={Array.from({ length: maxBorrowDays(user) }, (_, i) => ({ value: i + 1, label: `${i + 1} day${i ? 's' : ''}` }))}
+        value={days} onChange={setDays} />
+      <Label>Date (Calendar)</Label>
+      <View style={{ borderWidth: 1, borderColor: '#D1D5DB', borderRadius: 12, paddingHorizontal: 12, paddingVertical: 12, marginBottom: 12, flexDirection: 'row', alignItems: 'center' }}>
+        <Text style={{ marginRight: 10 }}>📅</Text>
+        <Text style={{ fontSize: 14 }}>{formatShortDate(startDate)}  →  Due {formatShortDate(addDays(startDate, days))}</Text>
+      </View>
 
       {user.role === 'Student' && (
         <>
