@@ -3,6 +3,7 @@
   'assets/images/android-icon-background.png': require('../../assets/images/android-icon-background.png'),
   'assets/images/android-icon-foreground.png': require('../../assets/images/android-icon-foreground.png'),
   'assets/images/android-icon-monochrome.png': require('../../assets/images/android-icon-monochrome.png'),
+  'assets/images/arduino_kit.png': require('../../assets/images/arduino_kit.png'),
   'assets/images/baking_pan.jpeg': require('../../assets/images/baking_pan.jpeg'),
   'assets/images/beaker.jpg': require('../../assets/images/beaker.jpg'),
   'assets/images/bloodtypingplate.jpg': require('../../assets/images/bloodtypingplate.jpg'),
@@ -72,4 +73,12 @@
   'assets/images/wintrobetube.jpg': require('../../assets/images/wintrobetube.jpg'),
   'assets/images/wiredgauze.jpg': require('../../assets/images/wiredgauze.jpg'),
 };
-export function imageSource(path) { return MAP[path] || null; }
+// Forgiving lookup: ignores folder, capital letters, extension (.png/.jpg) and _ - symbols,
+// so "arduino_kit.jpg", "Arduino-Kit.png" or "assets/images/arduino_kit.png" all find the same file.
+const norm = (p) => String(p || '').split(/[\\/]/).pop().replace(/\.[a-z0-9]+$/i, '').toLowerCase().replace(/[^a-z0-9]/g, '');
+const BY_NAME = {};
+Object.keys(MAP).forEach((k) => { BY_NAME[norm(k)] = MAP[k]; });
+export function imageSource(path) {
+  if (!path) return null;
+  return MAP[path] || BY_NAME[norm(path)] || null;
+}

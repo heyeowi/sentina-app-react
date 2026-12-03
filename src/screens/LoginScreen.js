@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, Text, TouchableOpacity, View } from 'react-native';
-import { Btn, Chips, ErrorBox, Field, Label, Select, LOGIN_THEME as T, TOP_INSET, gradStyle, useWide } from '../components/ui';
+import { Btn, Chips, ErrorBox, Field, Label, Logo, Select, LOGIN_THEME as T, TOP_INSET, gradStyle, useWide } from '../components/ui';
 import { useApp } from '../context/AppContext';
 import { FACULTY_DEPARTMENTS, LABS, ROLES, courseAligned, facultyDeptAligned, usesPin } from '../lib/rules';
 
@@ -82,9 +82,7 @@ export default function LoginScreen() {
 
   const brand = (
     <View style={[{ flex: wide ? 1 : undefined, padding: wide ? 28 : 22, borderRadius: 26, justifyContent: 'center', marginBottom: wide ? 0 : 14 }, gradStyle(T.grad)]}>
-      <View style={{ width: 54, height: 54, borderRadius: 14, backgroundColor: 'rgba(255,255,255,0.25)', alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
-        <Text style={{ fontSize: 26 }}>⚗️</Text>
-      </View>
+      <Logo size={54} radius={14} style={{ marginBottom: 14 }} />
       <Text style={{ color: '#fff', fontSize: wide ? 34 : 28, fontWeight: '800' }}>SENTINA</Text>
       <Text style={{ color: '#fff', fontWeight: '700', marginTop: 6 }}>Medical Lab • Computer Lab • Culinary Lab</Text>
       <Text style={{ color: 'rgba(255,255,255,0.9)', marginTop: 8, fontSize: 13.5, lineHeight: 19 }}>

@@ -83,6 +83,31 @@ export function Header({ title, onBack, right, color = '#fff', textColor = '#111
   );
 }
 
+// the app logo (put the file at assets/images/logo.png)
+export function Logo({ size = 38, radius = 12, style }) {
+  return (
+    <Image
+      source={require('../../assets/images/logo.png')}
+      style={[{ width: size, height: size, borderRadius: radius }, style]}
+      resizeMode="cover"
+    />
+  );
+}
+
+// a list that stops growing at `max` px and scrolls inside itself
+export function ScrollList({ children, max = 300, style }) {
+  return (
+    <ScrollView
+      nestedScrollEnabled
+      style={[{ maxHeight: max }, style]}
+      contentContainerStyle={{ paddingRight: 4 }}
+      showsVerticalScrollIndicator
+    >
+      {children}
+    </ScrollView>
+  );
+}
+
 export function Card({ children, style }) {
   return <View style={[s.card, style]}>{children}</View>;
 }
