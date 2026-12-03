@@ -34,6 +34,17 @@ import {
 const Empty = ({ text }) => <Text style={{ color: C.grey, fontSize: 13 }}>{text}</Text>;
 const sum = (arr, f) => arr.reduce((t, x) => t + (Number(f(x)) || 0), 0);
 
+const AUDIT_COLORS = {
+  DELINQUENCY: '#C62828',
+  CONDITION_ALERT: '#BF360C',
+  CONDITION: '#BF360C',
+  PAYMENT_WAIVER: '#6A1B9A',
+  WAIVER_ACK: '#6A1B9A',
+  PAYMENT_CONFIRMED: '#6A1B9A',
+  RETURN: '#2E7D32',
+  RETURN_STATUS: '#2E7D32',
+};
+
 function LoanCard({ r, children, showBorrower, T }) {
   return (
     <View style={{ borderWidth: 1, borderColor: T.soft, backgroundColor: '#fff', borderRadius: 14, padding: 12, marginBottom: 10 }}>
@@ -108,7 +119,7 @@ export default function DashboardScreen({ nav }) {
   const { height: winH } = useWindowDimensions();
   // every list stops at about 3 cards (or 3 notices) and scrolls inside its own panel
   const boxH = Math.min(400, Math.max(230, Math.round(winH * 0.4)));
-  const noteH = 170;
+  const noteH = 260;
   const matrixH = 540; // about 4 cards
   const [borrowOpen, setBorrowOpen] = useState(false);
   const [returnOpen, setReturnOpen] = useState(false);
@@ -210,19 +221,19 @@ export default function DashboardScreen({ nav }) {
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Logo size={38} radius={12} style={{ flexShrink: 0 }} />
         <View style={{ marginLeft: 10, flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
-          <Text style={{ fontSize: 17, fontWeight: '800', marginRight: 6 }} numberOfLines={1}>
-            SENTINA
+          <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+            <Text style={{ fontSize: 17, fontWeight: '800', marginRight: 6 }} numberOfLines={1}>
+              SENTINA
+            </Text>
+            <Tag text={user.role.toUpperCase()} color={T.main} />
+          </View>
+          <Text
+            style={{ fontSize: 11.5, color: C.grey, flexShrink: 1 }}
+            numberOfLines={wide ? 1 : 2}
+          >
+            {user.labName} • {roleWord}
           </Text>
-          <Tag text={user.role.toUpperCase()} color={T.main} />
         </View>
-        <Text
-          style={{ fontSize: 11.5, color: C.grey, flexShrink: 1 }}
-          numberOfLines={wide ? 1 : 2}
-        >
-          {user.labName} • {roleWord}
-        </Text>
-      </View>
         {wide && navButtons}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginLeft: wide ? 6 : 0, flexShrink: 0 }}>
           <TouchableOpacity onPress={() => setBubble(!bubble)} style={{ padding: 4 }}>
@@ -347,7 +358,7 @@ export default function DashboardScreen({ nav }) {
             <TouchableOpacity onPress={() => { setBubble(false); nav.push('Notifications'); }}><Text style={{ color: T.main, fontWeight: '700', fontSize: 12.5 }}>See all</Text></TouchableOpacity>
           </View>
           {myNotifs.length === 0 && <Text style={{ color: C.grey, fontSize: 13 }}>No notifications yet.</Text>}
-          <ScrollList max={noteH}>
+          <ScrollList max={170}>
             {myNotifs.map((n) => (
               <View key={n.id} style={{ backgroundColor: T.soft, borderRadius: 10, padding: 9, marginBottom: 7 }}>
                 <Text style={{ fontSize: 12.5 }} numberOfLines={2}>{n.message}</Text>
@@ -398,21 +409,21 @@ export default function DashboardScreen({ nav }) {
               </Panel>
             </View>
             <Panel title="My Active Borrowed & Reserved Items" badge={`${myActive.length} active`} badgeColor={T.main}>
-<ScrollList max={boxH}>
-              {myActive.length === 0 && <Empty text="No active borrowed or reserved items." />}
-              {myActive.map((r) => (
-                <LoanCard key={r.id} r={r} T={T}>
-                  <Btn small title="Return this" color="#15803D" onPress={() => setReturnOpen(true)} />
-                </LoanCard>
-              ))}
-            </ScrollList>
-</Panel>
+              <ScrollList max={boxH}>
+                {myActive.length === 0 && <Empty text="No active borrowed or reserved items." />}
+                {myActive.map((r) => (
+                  <LoanCard key={r.id} r={r} T={T}>
+                    <Btn small title="Return this" color="#15803D" onPress={() => setReturnOpen(true)} />
+                  </LoanCard>
+                ))}
+              </ScrollList>
+            </Panel>
             <Panel title="Lab Taken & Borrowing History" badge={`${historyList.length} total`} badgeColor={T.main}>
-<ScrollList max={boxH}>
-              {historyList.length === 0 && <Empty text="No borrowing records yet." />}
-              {historyList.map((r) => <LoanCard key={r.id} r={r} T={T} />)}
-            </ScrollList>
-</Panel>
+              <ScrollList max={boxH}>
+                {historyList.length === 0 && <Empty text="No borrowing records yet." />}
+                {historyList.map((r) => <LoanCard key={r.id} r={r} T={T} />)}
+              </ScrollList>
+            </Panel>
           </>
         )}
 
@@ -426,7 +437,6 @@ export default function DashboardScreen({ nav }) {
               <Stat color={T.main} label="Faculty Quota" value={`${out} / ${MAX_OVERALL}`} sub={`Max ${MAX_PER_ITEM}/item • ${maxBorrowDays(user)}d max`} />
             </View>
             <View style={row}>
-              {/* LEFT: pending waivers first, then payment waivers, then updates */}
               <View style={{ flex: wide ? 1 : undefined, marginRight: wide ? 12 : 0 }}>
                 <Panel title="Pending Student Waiver Requests" badge={`${pendingWaivers.length} pending`} badgeColor="#D97706">
                   <ScrollList max={boxH}>
@@ -445,7 +455,7 @@ export default function DashboardScreen({ nav }) {
                   </ScrollList>
                 </Panel>
                 <Panel title="Borrow & Waiver Updates" badge={`${myNotifs.length} latest`} badgeColor={T.main}>
-                  <ScrollList max={noteH}>
+                  <ScrollList max={170}>
                     {myNotifs.length === 0 && <Empty text="No recent updates yet." />}
                     {myNotifs.map((n) => (
                       <View key={n.id} style={{ marginBottom: 8 }}>
@@ -456,7 +466,6 @@ export default function DashboardScreen({ nav }) {
                   </ScrollList>
                 </Panel>
               </View>
-              {/* RIGHT: students + my own records, both scrollable */}
               <View style={{ flex: wide ? 1 : undefined }}>
                 <Panel title="Students Under My Name" badge={`${facRecords.length} records`} badgeColor={T.main}>
                   <ScrollList max={boxH}>
@@ -516,43 +525,43 @@ export default function DashboardScreen({ nav }) {
                     <>
                       {eqs.length === 0 && <Empty text="No equipment in this lab." />}
                       <ScrollList max={360}>
-                      {eqs.map((e) => (
-                        <View
-                          key={e.id}
-                          style={{
-                            borderBottomWidth: 1,
-                            borderBottomColor: '#F3F4F6',
-                            paddingVertical: wide ? 8 : 6,
-                            flexDirection: wide ? 'row' : 'column',
-                            alignItems: wide ? 'center' : 'stretch',
-                          }}
-                        >
-                          <View style={{ flexDirection: 'row', alignItems: 'center', flex: wide ? 1 : undefined, marginBottom: wide ? 0 : 4, marginRight: wide ? 8 : 0 }}>
-                            <EquipImage path={e.imagePath} size={wide ? 32 : 28} />
-                            <Text style={{ flex: 1, marginLeft: 8, fontWeight: '700', fontSize: 12.5 }} numberOfLines={1}>
-                              {e.name} ({e.availableStock}/{e.totalStock})
-                            </Text>
-                          </View>
-                          <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'stretch' }}>
-                            <View style={{ width: wide ? 150 : undefined, marginRight: wide ? 8 : 0, marginBottom: wide ? -10 : 0 }}>
-                              <Select
-                                color={T.main}
-                                options={['Good / Ready', 'Needs Cleaning', 'Broken / Damaged']}
-                                value={['Good / Ready', 'Needs Cleaning', 'Broken / Damaged'].includes(e.conditionStatus) ? e.conditionStatus : 'Good / Ready'}
-                                onChange={(v) => run(() => setEquipmentCondition({ tech: user, eq: e, condition: v }), `${e.name}: ${v}`)}
-                              />
+                        {eqs.map((e) => (
+                          <View
+                            key={e.id}
+                            style={{
+                              borderBottomWidth: 1,
+                              borderBottomColor: '#F3F4F6',
+                              paddingVertical: wide ? 8 : 6,
+                              flexDirection: wide ? 'row' : 'column',
+                              alignItems: wide ? 'center' : 'stretch',
+                            }}
+                          >
+                            <View style={{ flexDirection: 'row', alignItems: 'center', flex: wide ? 1 : undefined, marginBottom: wide ? 0 : 4, marginRight: wide ? 8 : 0 }}>
+                              <EquipImage path={e.imagePath} size={wide ? 32 : 28} />
+                              <Text style={{ flex: 1, marginLeft: 8, fontWeight: '700', fontSize: 12.5 }} numberOfLines={1}>
+                                {e.name} ({e.availableStock}/{e.totalStock})
+                              </Text>
                             </View>
-                            <View style={{ width: wide ? 125 : undefined, marginBottom: wide ? -10 : 0 }}>
-                              <Select
-                                color={T.main}
-                                options={['Available', 'Unavailable']}
-                                value={e.availabilityOverride === false || e.status === 'Unavailable' ? 'Unavailable' : 'Available'}
-                                onChange={(v) => run(() => setEquipmentAvailability({ tech: user, eq: e, available: v === 'Available' }), `${e.name}: ${v}`)}
-                              />
+                            <View style={{ flexDirection: wide ? 'row' : 'column', alignItems: wide ? 'center' : 'stretch' }}>
+                              <View style={{ width: wide ? 150 : undefined, marginRight: wide ? 8 : 0, marginBottom: wide ? -10 : 0 }}>
+                                <Select
+                                  color={T.main}
+                                  options={['Good / Ready', 'Needs Cleaning', 'Broken / Damaged']}
+                                  value={['Good / Ready', 'Needs Cleaning', 'Broken / Damaged'].includes(e.conditionStatus) ? e.conditionStatus : 'Good / Ready'}
+                                  onChange={(v) => run(() => setEquipmentCondition({ tech: user, eq: e, condition: v }), `${e.name}: ${v}`)}
+                                />
+                              </View>
+                              <View style={{ width: wide ? 125 : undefined, marginBottom: wide ? -10 : 0 }}>
+                                <Select
+                                  color={T.main}
+                                  options={['Available', 'Unavailable']}
+                                  value={e.availabilityOverride === false || e.status === 'Unavailable' ? 'Unavailable' : 'Available'}
+                                  onChange={(v) => run(() => setEquipmentAvailability({ tech: user, eq: e, available: v === 'Available' }), `${e.name}: ${v}`)}
+                                />
+                              </View>
                             </View>
                           </View>
-                        </View>
-                      ))}
+                        ))}
                       </ScrollList>
                     </>
                   )}
@@ -562,52 +571,88 @@ export default function DashboardScreen({ nav }) {
                   <Text style={{ fontSize: 12.5, color: C.grey, marginTop: 4 }}>No teacher-confirmed payment waivers awaiting status update yet.</Text>
                 </Panel>
                 <Panel title="Requests Awaiting Permit" badge={`${awaitingPermit.length} pending`} badgeColor="#D97706">
-<ScrollList max={boxH}>
-                  {awaitingPermit.length === 0 && <Empty text="No pending permit requests." />}
-                  {awaitingPermit.map((r) => (
-                    <LoanCard key={r.id} r={r} T={T} showBorrower>
-                      <Btn small title="Approve & Release" color={T.main}
-                        onPress={() => run(() => permitBorrow({ tech: user, rec: r }), `Approved ${r.borrowerName}'s request.`)} />
-                    </LoanCard>
-                  ))}
-                </ScrollList>
-</Panel>
+                  <ScrollList max={boxH}>
+                    {awaitingPermit.length === 0 && <Empty text="No pending permit requests." />}
+                    {awaitingPermit.map((r) => (
+                      <LoanCard key={r.id} r={r} T={T} showBorrower>
+                        <Btn small title="Approve & Release" color={T.main}
+                          onPress={() => run(() => permitBorrow({ tech: user, rec: r }), `Approved ${r.borrowerName}'s request.`)} />
+                      </LoanCard>
+                    ))}
+                  </ScrollList>
+                </Panel>
                 <Panel title="Returns on Hold (Inspect)" badge={`${onHold.length} waiting`} badgeColor={T.main}>
-<ScrollList max={boxH}>
-                  {onHold.length === 0 && <Empty text="No returns waiting for inspection." />}
-                  {onHold.map((r) => (
-                    <LoanCard key={r.id} r={r} T={T} showBorrower>
-                      <Text style={{ fontSize: 12.5, marginRight: 10, marginBottom: 4 }}>Claimed: {r.returnCondition || '—'} • Qty {r.pendingReturnQuantity}</Text>
-                      <Btn small title="Inspect" color={T.main} onPress={() => openInspect(r)} />
-                    </LoanCard>
-                  ))}
-                </ScrollList>
-</Panel>
+                  <ScrollList max={boxH}>
+                    {onHold.length === 0 && <Empty text="No returns waiting for inspection." />}
+                    {onHold.map((r) => (
+                      <LoanCard key={r.id} r={r} T={T} showBorrower>
+                        <Text style={{ fontSize: 12.5, marginRight: 10, marginBottom: 4 }}>Claimed: {r.returnCondition || '—'} • Qty {r.pendingReturnQuantity}</Text>
+                        <Btn small title="Inspect" color={T.main} onPress={() => openInspect(r)} />
+                      </LoanCard>
+                    ))}
+                  </ScrollList>
+                </Panel>
                 <Panel title="Requires Payment" badge={`${needsPayment.length} due`} badgeColor={C.red}>
-<ScrollList max={boxH}>
-                  {needsPayment.length === 0 && <Empty text="No unpaid damages." />}
-                  {needsPayment.map((r) => (
-                    <LoanCard key={r.id} r={r} T={T} showBorrower>
-                      <Btn small title="Payment received → close" color={C.purple}
-                        onPress={() => run(() => settlePayment({ tech: user, rec: r }), 'Payment recorded; record closed.')} />
-                    </LoanCard>
-                  ))}
-                </ScrollList>
-</Panel>
+                  <ScrollList max={boxH}>
+                    {needsPayment.length === 0 && <Empty text="No unpaid damages." />}
+                    {needsPayment.map((r) => (
+                      <LoanCard key={r.id} r={r} T={T} showBorrower>
+                        <Btn small title="Payment received → close" color={C.purple}
+                          onPress={() => run(() => settlePayment({ tech: user, rec: r }), 'Payment recorded; record closed.')} />
+                      </LoanCard>
+                    ))}
+                  </ScrollList>
+                </Panel>
               </View>
               <View style={{ flex: wide ? 1 : undefined }}>
                 <Panel title="All Lab Updates & Operations Notes" badge={`${Math.min(30, data.audit.length)} latest`} badgeColor={T.main}>
-<ScrollList max={noteH}>
-                  {data.audit.length === 0 && <Empty text="No updates yet." />}
-                  {data.audit.slice(0, 30).map((a) => <Text key={a.id} style={{ fontSize: 12.5, marginBottom: 6 }}>• {a.summary}</Text>)}
-                </ScrollList>
-</Panel>
+                  <ScrollList max={noteH}>
+                    {data.audit.length === 0 && <Empty text="No updates yet." />}
+                    {data.audit.slice(0, 30).map((a) => {
+                      const col = AUDIT_COLORS[a.actionType] || T.main;
+                      return (
+                        <View
+                          key={a.id}
+                          style={{
+                            backgroundColor: '#fff',
+                            borderRadius: 12,
+                            borderWidth: 1,
+                            borderColor: col + '40',
+                            borderLeftWidth: 4,
+                            borderLeftColor: col,
+                            padding: 10,
+                            marginBottom: 8,
+                          }}
+                        >
+                          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                            <View style={{ backgroundColor: col + '1A', borderRadius: 6, paddingHorizontal: 7, paddingVertical: 2 }}>
+                              <Text style={{ fontSize: 10, fontWeight: '800', color: col }}>
+                                {(a.actionType || 'UPDATE').replace(/_/g, ' ')}
+                              </Text>
+                            </View>
+                            {a.timestamp ? (
+                              <Text style={{ fontSize: 11, color: C.grey }}>{formatShortDate(a.timestamp)}</Text>
+                            ) : null}
+                          </View>
+                          <Text style={{ fontSize: 12.5, fontWeight: '600', color: '#111827', lineHeight: 17 }}>
+                            {a.summary}
+                          </Text>
+                          {a.actorName ? (
+                            <Text style={{ fontSize: 11, color: C.grey, marginTop: 3 }}>
+                              By {a.actorName}{a.actorRole ? ` (${a.actorRole})` : ''}
+                            </Text>
+                          ) : null}
+                        </View>
+                      );
+                    })}
+                  </ScrollList>
+                </Panel>
                 <Panel title="Return Waiver & Condition Check" badge={`${activeLoans.length} active`} badgeColor="#2563EB">
-<ScrollList max={boxH}>
-                  {activeLoans.length === 0 && <Empty text="No active items currently out." />}
-                  {activeLoans.map((r) => <LoanCard key={r.id} r={r} T={T} showBorrower />)}
-                </ScrollList>
-</Panel>
+                  <ScrollList max={boxH}>
+                    {activeLoans.length === 0 && <Empty text="No active items currently out." />}
+                    {activeLoans.map((r) => <LoanCard key={r.id} r={r} T={T} showBorrower />)}
+                  </ScrollList>
+                </Panel>
                 <Panel
                   title={
                     wide ? (
