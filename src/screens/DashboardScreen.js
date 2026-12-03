@@ -358,7 +358,7 @@ export default function DashboardScreen({ nav }) {
             style={{ color: T.main, fontWeight: '700', fontSize: 12, textAlign: 'right' }}>Mark all read</Text>}
         </View>
       )}
-      <Page bg={T.bg}>
+      <Page bg={T.bg} maxWidth="100%">
         {alerts && (isTech ? (myOverdue > 0 || delinquent.length > 0) : myOverdue > 0) && (
           <View style={{ backgroundColor: '#FEE2E2', borderWidth: 1.2, borderColor: '#DC2626', borderRadius: 12, padding: 12, margin: 6, marginBottom: 8 }}>
             <Text style={{ color: '#7F1D1D', fontWeight: '700', fontSize: 13 }}>

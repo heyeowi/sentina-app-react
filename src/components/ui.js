@@ -50,7 +50,7 @@ export function useWide(min = 900) {
   return width >= min;
 }
 
-export function Page({ children, bg = C.bg, onRefresh }) {
+export function Page({ children, bg = C.bg, onRefresh, maxWidth = 1180 }) {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: bg }}
@@ -62,7 +62,7 @@ export function Page({ children, bg = C.bg, onRefresh }) {
         contentContainerStyle={s.pageInner}
         keyboardShouldPersistTaps="handled"
       >
-        <View style={s.pageMax}>{children}</View>
+        <View style={[s.pageMax, { maxWidth }]}>{children}</View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
